@@ -13,6 +13,5 @@ Rules every project here follows:
 | Project | What it does |
 |---|---|
 | [ValorantAntiCheatToggle](ValorantAntiCheatToggle/) | One double-click toggles Riot Vanguard (Valorant's kernel anticheat) on/off, so it never runs at startup unless you're actually playing |
-| [HumzeenyStation](HumzeenyStation/) | One double-click opens a 2x2 grid of Claude Code agents (one per repo, optional git worktrees) in a named Windows Terminal window on the secondary monitor, and keeps the PC awake for the run |
 
 *Python equivalents live in the [PythonApps](https://github.com/Hamzah-Muhammad/PythonApps) repo.*
