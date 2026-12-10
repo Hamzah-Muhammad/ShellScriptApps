@@ -17,7 +17,9 @@ Grab either file — they do the identical thing:
 - **Vanguard currently OFF** → enables it (`vgk` = system-start, `vgc` = manual) and offers to reboot. After the reboot, Valorant launches normally.
 - **Vanguard currently ON** → disables both services. From the next boot onward, zero Riot code loads.
 
-**Safety guard (v1.1):** if Valorant is running, the toggle refuses to disable Vanguard — stopping the `vgc` service mid-game kicks you out of your match (learned the hard way). Close the game first.
+**Safety guard (v1.1):** if Valorant is running, the toggle refuses to disable Vanguard — stopping the `vgc` service mid-game kicks you out of your match (learned the hard way). Close the game first. v1.2 fixed this check falsely saying Valorant was running every time: a `VALORANT*` wildcard matched the toggle's own process, so it now checks the exact game process names (`VALORANT`, `VALORANT-Win64-Shipping`).
+
+**Starting state (v1.2):** the window shows the current state (ON or OFF) before it switches.
 
 ## Why a reboot is needed
 

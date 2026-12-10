@@ -12,6 +12,16 @@ if (-not $vgk) {
     exit
 }
 
+# Show the starting state before changing anything
+Write-Host ''
+if ($vgk.Start -eq 4) {
+    Write-Host '  Current state: OFF  (Vanguard disabled - Valorant will not launch)' -ForegroundColor Yellow
+    Write-Host '  Switching it ON...'
+} else {
+    Write-Host '  Current state: ON   (Vanguard enabled - Valorant can run)' -ForegroundColor Green
+    Write-Host '  Switching it OFF...'
+}
+
 if ($vgk.Start -eq 4) {
     # Currently DISABLED -> enable for play
     sc.exe config vgk start= system | Out-Null
@@ -25,7 +35,8 @@ if ($vgk.Start -eq 4) {
 } else {
     # Currently enabled -> disable again
     # SAFETY: never touch Vanguard while Valorant is running - stopping vgc kicks the player mid-game
-    if (Get-Process -Name 'VALORANT*' -ErrorAction SilentlyContinue) {
+    # Exact game process names: a 'VALORANT*' wildcard also matched this tool's own process (ValorantAntiCheatToggle)
+    if (Get-Process -Name 'VALORANT', 'VALORANT-Win64-Shipping' -ErrorAction SilentlyContinue) {
         Write-Host ''
         Write-Host '  Valorant is RUNNING - disabling Vanguard now would kick you from the game.' -ForegroundColor Red
         Write-Host '  Close Valorant first, then run this again. Nothing was changed.' -ForegroundColor Yellow
