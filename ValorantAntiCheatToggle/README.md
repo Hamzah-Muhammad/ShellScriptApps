@@ -15,15 +15,17 @@ Grab either file — they do the identical thing:
 | `ValorantAntiCheatToggle.ps1` | The PowerShell source the exe was compiled from — audit it here |
 
 - **Vanguard currently OFF** → enables it (`vgk` = system-start, `vgc` = manual) and offers to reboot. After the reboot, Valorant launches normally.
-- **Vanguard currently ON** → disables both services. From the next boot onward, zero Riot code loads.
+- **Vanguard currently ON** → disables both services, closes the Vanguard tray icon and, if the `vgk` driver is still loaded, offers to restart. From the next boot onward, zero Riot code loads.
 
 **Safety guard (v1.1):** if Valorant is running, the toggle refuses to disable Vanguard — stopping the `vgc` service mid-game kicks you out of your match (learned the hard way). Close the game first. v1.2 fixed this check falsely saying Valorant was running every time: a `VALORANT*` wildcard matched the toggle's own process, so it now checks the exact game process names (`VALORANT`, `VALORANT-Win64-Shipping`).
 
 **Starting state (v1.2):** the window shows the current state (ON or OFF) before it switches.
 
-## Why a reboot is needed
+**Boot setting vs. running now (v1.3):** ON/OFF is what happens at the next boot. Windows cannot unload the `vgk` driver while the PC is on, so after switching OFF it keeps running until you restart. The window now says so ("Still running now: restart to finish turning it off") and offers the restart, where v1.2 showed OFF while Vanguard was still active and called the loaded driver "inert".
 
-Riot requires the `vgk` kernel driver to be loaded **from boot** — it cannot be started on demand. Enabling without rebooting leaves Valorant showing a Vanguard error (VAN9001-style) until you restart.
+## Why a restart is needed
+
+Riot requires the `vgk` kernel driver to be loaded **from boot** — it cannot be started on demand. Enabling without rebooting leaves Valorant showing a Vanguard error (VAN9001-style) until you restart. The same works the other way: switching OFF only takes effect after a restart.
 
 ## Manual equivalent (no tool needed)
 
