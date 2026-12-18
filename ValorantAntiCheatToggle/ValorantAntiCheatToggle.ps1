@@ -1,7 +1,8 @@
 # ValorantAntiCheatToggle.ps1 - source for ValorantAntiCheatToggle.exe (compiled with ps2exe, -requireAdmin)
 # Toggles Riot Vanguard (Valorant's kernel anticheat) between:
 #   OFF (default): vgk + vgc disabled -> nothing Riot loads at boot, Valorant won't launch.
-#   ON  (play mode): vgk = system-start, vgc = manual -> reboot, then Valorant works.
+#   ON  (play mode): vgk = system-start, vgc = manual -> restart, then Valorant works.
+#   Turning OFF finishes only after a restart: Windows cannot unload the vgk driver while running.
 # The exe embeds a requireAdministrator manifest, so Windows shows the UAC prompt automatically.
 
 $vgk = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\vgk' -ErrorAction SilentlyContinue
@@ -12,25 +13,37 @@ if (-not $vgk) {
     exit
 }
 
-# Show the starting state before changing anything
+# Two separate facts: the boot setting (what happens at the next start) and whether the
+# vgk driver is loaded right now. Windows cannot unload vgk while the PC runs, so turning
+# it OFF only finishes after a restart, and the status shows both.
+$bootOn    = $vgk.Start -ne 4
+$loadedNow = (Get-Service vgk -ErrorAction SilentlyContinue).Status -eq 'Running'
+
 Write-Host ''
-if ($vgk.Start -eq 4) {
-    Write-Host '  Current state: OFF  (Vanguard disabled - Valorant will not launch)' -ForegroundColor Yellow
-    Write-Host '  Switching it ON...'
-} else {
-    Write-Host '  Current state: ON   (Vanguard enabled - Valorant can run)' -ForegroundColor Green
+if ($bootOn) {
+    Write-Host '  Current state: ON   (Vanguard starts with Windows - Valorant can run)' -ForegroundColor Green
+    if (-not $loadedNow) { Write-Host '  Not loaded yet: restart before Valorant will launch.' -ForegroundColor Yellow }
     Write-Host '  Switching it OFF...'
+} else {
+    Write-Host '  Current state: OFF  (Vanguard does not start with Windows)' -ForegroundColor Yellow
+    if ($loadedNow) { Write-Host '  Still running now: restart to finish turning it off.' -ForegroundColor Yellow }
+    Write-Host '  Switching it ON...'
 }
 
-if ($vgk.Start -eq 4) {
+if (-not $bootOn) {
     # Currently DISABLED -> enable for play
     sc.exe config vgk start= system | Out-Null
     sc.exe config vgc start= demand | Out-Null
     Write-Host ''
-    Write-Host '  VANGUARD ENABLED (vgk=system, vgc=manual)' -ForegroundColor Green
-    Write-Host '  A REBOOT is required before Valorant will launch.' -ForegroundColor Yellow
+    Write-Host '  VANGUARD ON (vgk = system start, vgc = manual)' -ForegroundColor Green
+    if ($loadedNow) {
+        Write-Host '  The driver is still loaded from this boot, so Valorant may launch without a restart.' -ForegroundColor Gray
+        Write-Host '  If Valorant shows a Vanguard error, restart.' -ForegroundColor Gray
+    } else {
+        Write-Host '  A RESTART is needed before Valorant will launch.' -ForegroundColor Yellow
+    }
     Write-Host ''
-    $r = Read-Host '  Reboot now? (y/n)'
+    $r = Read-Host '  Restart now? (y/n)'
     if ($r -eq 'y') { Restart-Computer -Force }
 } else {
     # Currently enabled -> disable again
@@ -46,10 +59,18 @@ if ($vgk.Start -eq 4) {
     sc.exe config vgk start= disabled | Out-Null
     sc.exe config vgc start= disabled | Out-Null
     Stop-Service vgc -Force -ErrorAction SilentlyContinue
+    # Close the Vanguard tray icon so it does not look like Vanguard is still on
+    Stop-Process -Name vgtray -Force -ErrorAction SilentlyContinue
     Write-Host ''
-    Write-Host '  VANGUARD DISABLED (vgk + vgc = disabled)' -ForegroundColor Green
-    Write-Host '  Nothing Riot will load from the next boot onward.' -ForegroundColor Gray
-    Write-Host '  (If the vgk driver is currently loaded, it stays inert until reboot - fine.)'
+    Write-Host '  VANGUARD OFF (vgk + vgc = disabled, tray icon closed)' -ForegroundColor Green
+    if ($loadedNow) {
+        Write-Host '  The vgk driver is still running until you restart. Windows cannot unload it sooner.' -ForegroundColor Yellow
+        Write-Host ''
+        $r = Read-Host '  Restart now to finish turning it off? (y/n)'
+        if ($r -eq 'y') { Restart-Computer -Force }
+    } else {
+        Write-Host '  Nothing Riot will load from the next boot onward.' -ForegroundColor Gray
+    }
     Write-Host ''
 }
 Read-Host '  Press Enter to close'
