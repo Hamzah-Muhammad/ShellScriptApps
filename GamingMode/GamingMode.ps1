@@ -1,0 +1,99 @@
+﻿# GamingMode: one trigger before you play. Closes open apps, then checks the Windows settings that cost FPS.
+# Never touches: games, launchers of a running game, anti-cheat, antivirus, drivers, fan/mouse/headset tools, Discord, Steam.
+param(
+    [switch]$DryRun,        # list what would happen, change nothing
+    [switch]$KeepClaude,    # leave the Claude desktop app open
+    [switch]$CloseDiscord,  # also close Discord
+    [switch]$Quiet,         # no summary window
+    [string[]]$Only         # limit closing to these process names (used by the tests)
+)
+$ErrorActionPreference = 'SilentlyContinue'
+
+# Left open even though they have a window.
+$Keep = 'explorer','steam','steamwebhelper','Discord','Spotify','obs64','FanControl','MSIAfterburner','RTSS','lghub','lghub_agent',
+        'NVIDIA App','NVIDIA Overlay','nvcontainer','nvcplui','ProtonVPN','ApplicationFrameHost','TextInputHost','GamingMode'
+if ($CloseDiscord) { $Keep = $Keep | Where-Object { $_ -ne 'Discord' } }
+# Apps that hide in the background instead of quitting. Safe to stop once they have no window.
+$Background = 'chrome','msedge','firefox','brave','Discord','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
+# Only when no game is running, because a running game can depend on them.
+$Launchers = 'EpicGamesLauncher','EpicWebHelper','EADesktop','EALauncher','Battle.net','GalaxyClient','CurseForge','UbisoftConnect','upc'
+$GamePath = '\\steamapps\\common\\|\\Epic Games\\(?!Launcher)|\\Riot Games\\|\\EA Games\\|\\XboxGames\\|\\Rockstar Games\\|\\\.minecraft\\|\\Minecraft'
+
+$log = New-Object System.Collections.Generic.List[string]
+$session = (Get-Process -Id $PID).SessionId
+$before = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory
+$mine = Get-Process | Where-Object { $_.SessionId -eq $session -and $_.Id -ne $PID -and $_.Path }
+$game = $mine | Where-Object { $_.Path -match $GamePath } | Select-Object -First 1
+$skip = { param($p) $p.Path -like "$env:windir\*" -or $p.Path -match $GamePath -or $Keep -contains $p.Name -or $Launchers -contains $p.Name -or
+          $p.Name -eq 'claude' -or ($Only -and $Only -notcontains $p.Name) }
+
+# 1. Ask every open app to close, the same as clicking its X, so it can still ask about unsaved work.
+$windows = @($mine | Where-Object { $_.MainWindowHandle -ne 0 -and -not (& $skip $_) })
+if ($DryRun) { $windows | ForEach-Object { $log.Add("Would close: $($_.Name)") } }
+else {
+    $asked = @{}  # each window is asked once; an app with several windows shows the next one after the first closes
+    $end = (Get-Date).AddSeconds(8)
+    do {
+        $open = @($windows | ForEach-Object { Get-Process -Id $_.Id } | Where-Object { $_ })
+        foreach ($p in $open) {
+            $h = "$($p.MainWindowHandle)"
+            if ($h -ne '0' -and -not $asked[$h]) { $asked[$h] = $true; [void]$p.CloseMainWindow() }
+        }
+        Start-Sleep -Milliseconds 300
+    } while ($open -and (Get-Date) -lt $end)
+    foreach ($p in $windows) {
+        $now = Get-Process -Id $p.Id
+        if (-not $now) { $log.Add("Closed: $($p.Name)") }
+        elseif ($now.MainWindowHandle -ne 0) { $log.Add("STILL OPEN, it may be asking you something: $($p.Name)") }
+    }
+}
+
+# 2. Stop known apps that keep running with no window.
+$stop = $Background | Where-Object { $Keep -notcontains $_ }
+if ($game) { $log.Add("Game running ($($game.Name)): game launchers left alone") } else { $stop += $Launchers }
+foreach ($n in $stop) {
+    if ($Only -and $Only -notcontains $n) { continue }
+    $left = @(Get-Process -Name $n | Where-Object { $_.SessionId -eq $session })
+    if (-not $left) { continue }
+    if ($DryRun) { if ($windows.Name -notcontains $n) { $log.Add("Would stop in the background: $n") }; continue }
+    if ($left | Where-Object { $_.MainWindowHandle -ne 0 }) { if ($Launchers -notcontains $n) { continue } }
+    $left | Stop-Process -Force
+    if ($windows.Name -notcontains $n) { $log.Add("Stopped in the background: $n") }
+}
+
+# 3. Claude hides in the tray when closed, so it is stopped directly, but never in the middle of an agent's work.
+$claude = @(Get-Process claude | Where-Object { $_.SessionId -eq $session })
+if ($claude -and -not $KeepClaude -and (-not $Only -or $Only -contains 'claude')) {
+    $recent = Get-ChildItem "$env:USERPROFILE\.claude\projects" -Recurse -Filter *.jsonl | Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-45) }
+    $ids = $claude.Id
+    $jobs = Get-CimInstance Win32_Process -Filter "Name='bash.exe' or Name='pwsh.exe' or Name='powershell.exe' or Name='ffmpeg.exe'" |
+            Where-Object { $_.Name -eq 'ffmpeg.exe' -or $ids -contains $_.ParentProcessId }
+    if ($recent -or $jobs) { $log.Add('CLAUDE LEFT OPEN: an agent is still working. Run Gaming Mode again when it is done.') }
+    elseif ($DryRun) { $log.Add('Would close: Claude') }
+    else { $claude | Stop-Process -Force; $log.Add('Closed: Claude') }
+}
+
+# 4. Settings that cost FPS when something has changed them back.
+if (-not $Only) {
+    $plans = powercfg.exe /list
+    $best = @($plans | Where-Object { $_ -match 'Ultimate Performance' }) + @($plans | Where-Object { $_ -match 'High performance' }) | Select-Object -First 1
+    if ($best -match '([0-9a-f-]{36})' -and $best -notmatch '\*\s*$') {
+        $guid = $Matches[1]
+        if ($DryRun) { $log.Add('Would switch to the fastest power plan') } else { powercfg.exe /setactive $guid; $log.Add('Power plan switched to the fastest one') }
+    }
+    foreach ($v in @(@('HKCU:\Software\Microsoft\GameBar','AutoGameModeEnabled',1,'Windows Game Mode on'), @('HKCU:\System\GameConfigStore','GameDVR_Enabled',0,'Background game recording off'))) {
+        if ((Get-ItemProperty $v[0]).($v[1]) -ne $v[2]) {
+            if ($DryRun) { $log.Add("Would set: $($v[3])") }
+            else { if (-not (Test-Path $v[0])) { New-Item $v[0] -Force | Out-Null }; Set-ItemProperty $v[0] $v[1] $v[2] -Type DWord; $log.Add("Set: $($v[3])") }
+        }
+    }
+    if ((Get-Service MMCSS).Status -ne 'Running') { $log.Add('CHECK: the Windows game scheduler (MMCSS) is not running. This costs FPS.') }
+    foreach ($g in Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentRefreshRate -and $_.CurrentRefreshRate -lt 100 -and $_.MaxRefreshRate -gt $_.CurrentRefreshRate }) {
+        $log.Add("CHECK: your screen is running at only $($g.CurrentRefreshRate) Hz")
+    }
+}
+
+$after = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory
+if (-not $DryRun) { $log.Add(('Memory freed: {0:n1} GB ({1:n1} GB free)' -f [math]::Max(0, ($after - $before) / 1MB), ($after / 1MB))) }
+$text = $log -join "`r`n"
+if ($Quiet -or $DryRun) { $text } else { [void](New-Object -ComObject WScript.Shell).Popup($text, 6, 'Gaming Mode is on', 64) }
