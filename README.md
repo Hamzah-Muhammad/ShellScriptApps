@@ -13,5 +13,6 @@ Rules every project here follows:
 | Project | What it does |
 |---|---|
 | [ValorantAntiCheatToggle](ValorantAntiCheatToggle/) | One double-click toggles Riot Vanguard (Valorant's kernel anticheat) on/off, so it never runs at startup unless you're actually playing |
+| [GamingMode](GamingMode/) | One trigger before you play: closes everything not needed and checks the Windows settings that cost FPS |
 
 *Python equivalents live in the [PythonApps](https://github.com/Hamzah-Muhammad/PythonApps) repo.*
