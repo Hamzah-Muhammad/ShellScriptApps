@@ -15,7 +15,7 @@ Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+A
 
 1. **Asks every open app to close**, the same as clicking its X. An app with unsaved work can still ask you about it; it is then left open and listed.
 2. **Stops known background apps** that have no window left: browsers, Discord and other chat apps, Spotify, OneDrive, Docker Desktop. This ends a voice call. Game launchers are stopped too, but only when no game is running. That cancels a download in progress.
-3. **Closes the Claude desktop app**, unless an agent is still working.
+3. **Closes the Claude desktop app** and the helpers it started, unless an agent is still working (its session log changed in the last 45 seconds, or it is running a command).
 4. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
 
 ## What it never touches
@@ -28,6 +28,7 @@ Games, anti-cheat, antivirus, drivers, fan, mouse and headset tools, Steam and O
 |---|---|
 | `-DryRun` | List what would happen, change nothing |
 | `-KeepClaude` | Leave Claude open |
+| `-WaitMinutes 10` | Wait this long for working agents to finish, then close Claude |
 | `-Quiet` | No summary window |
 | `-Only name1,name2` | Limit closing to these processes (used for testing) |
 

@@ -1,9 +1,13 @@
 ﻿# GamingMode: one trigger before you play. Closes open apps, then checks the Windows settings that cost FPS.
 # Never touches: games, launchers of a running game, anti-cheat, antivirus, drivers, fan/mouse/headset tools, Steam.
+[CmdletBinding()]  # an unknown option stops the script instead of being ignored
 param(
     [switch]$DryRun,        # list what would happen, change nothing
     [switch]$KeepClaude,    # leave the Claude desktop app open
     [switch]$Quiet,         # no summary window
+    [int]$WaitMinutes = 0,  # wait this long for working agents to finish before closing Claude
+    [string]$AgentApp = 'claude',
+    [string]$AgentLogs = "$env:USERPROFILE\.claude\projects",
     [string[]]$Only         # limit closing to these process names (used by the tests)
 )
 $ErrorActionPreference = 'SilentlyContinue'
@@ -60,17 +64,33 @@ foreach ($n in $stop) {
 }
 
 # 3. Claude hides in the tray when closed, so it is stopped directly, but never in the middle of an agent's work.
-$claude = @(Get-Process claude | Where-Object { $_.SessionId -eq $session })
-if ($claude -and -not $KeepClaude -and (-not $Only -or $Only -contains 'claude')) {
-    $recent = Get-ChildItem "$env:USERPROFILE\.claude\projects" -Recurse -Filter *.jsonl | Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-45) }
-    $ids = $claude.Id
-    $jobs = Get-CimInstance Win32_Process -Filter "Name='bash.exe' or Name='pwsh.exe' or Name='powershell.exe' or Name='ffmpeg.exe'" |
-            Where-Object { $_.Name -eq 'ffmpeg.exe' -or $ids -contains $_.ParentProcessId }
-    if ($recent -or $jobs) { $log.Add('CLAUDE LEFT OPEN: an agent is still working. Run Gaming Mode again when it is done.') }
-    elseif ($DryRun) { $log.Add('Would close: Claude') }
-    else { $claude | Stop-Process -Force; $log.Add('Closed: Claude') }
+$claude = @(Get-Process $AgentApp | Where-Object { $_.SessionId -eq $session })
+if ($claude -and -not $KeepClaude -and (-not $Only -or $Only -contains $AgentApp)) {
+    $giveUp = (Get-Date).AddMinutes($WaitMinutes)
+    do {
+        $ids = @(Get-Process $AgentApp).Id
+        $busy = [bool](Get-ChildItem $AgentLogs -Recurse -Filter *.jsonl | Where-Object { $_.LastWriteTime -gt (Get-Date).AddSeconds(-45) } | Select-Object -First 1) -or
+                [bool](Get-CimInstance Win32_Process -Filter "Name='bash.exe' or Name='pwsh.exe' or Name='powershell.exe' or Name='ffmpeg.exe'" |
+                       Where-Object { $_.ProcessId -ne $PID -and ($_.Name -eq 'ffmpeg.exe' -or $ids -contains $_.ParentProcessId) })
+        $wait = $busy -and -not $DryRun -and (Get-Date) -lt $giveUp
+        if ($wait) { Start-Sleep -Seconds 3 }
+    } while ($wait)
+    if ($busy) { $log.Add('CLAUDE LEFT OPEN: an agent is still working. Run Gaming Mode again when it is done.') }
+    elseif ($DryRun) { $log.Add('Would close: Claude and the helpers it started') }
+    else {
+        # Helpers Claude started (tool servers, shells, dev servers) can outlive it, so remember them first.
+        $all = Get-CimInstance Win32_Process
+        $tree = New-Object System.Collections.Generic.HashSet[int]
+        foreach ($i in $ids) { [void]$tree.Add($i) }
+        do { $n = $tree.Count; foreach ($x in $all) { if ($tree.Contains([int]$x.ParentProcessId)) { [void]$tree.Add([int]$x.ProcessId) } } } while ($tree.Count -gt $n)
+        $helpers = $all | Where-Object { $tree.Contains([int]$_.ProcessId) -and $_.ProcessId -ne $PID -and $_.Name -match '^(node|cmd|bash|sh|pwsh|powershell|python|pythonw|uv|uvx|bun|deno)\.exe$' }
+        Get-Process $AgentApp | Where-Object { $_.SessionId -eq $session } | Stop-Process -Force
+        Start-Sleep -Milliseconds 1500
+        $left = @($helpers | ForEach-Object { Get-Process -Id $_.ProcessId } | Where-Object { $_ })
+        $left | Stop-Process -Force
+        $log.Add("Closed: Claude" + $(if ($left) { " and $($left.Count) helpers it left running" }))
+    }
 }
-
 # 4. Settings that cost FPS when something has changed them back.
 if (-not $Only) {
     $plans = powercfg.exe /list
