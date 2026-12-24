@@ -1,20 +1,18 @@
 ﻿# GamingMode: one trigger before you play. Closes open apps, then checks the Windows settings that cost FPS.
-# Never touches: games, launchers of a running game, anti-cheat, antivirus, drivers, fan/mouse/headset tools, Discord, Steam.
+# Never touches: games, launchers of a running game, anti-cheat, antivirus, drivers, fan/mouse/headset tools, Steam.
 param(
     [switch]$DryRun,        # list what would happen, change nothing
     [switch]$KeepClaude,    # leave the Claude desktop app open
-    [switch]$CloseDiscord,  # also close Discord
     [switch]$Quiet,         # no summary window
     [string[]]$Only         # limit closing to these process names (used by the tests)
 )
 $ErrorActionPreference = 'SilentlyContinue'
 
 # Left open even though they have a window.
-$Keep = 'explorer','steam','steamwebhelper','Discord','Spotify','obs64','FanControl','MSIAfterburner','RTSS','lghub','lghub_agent',
+$Keep = 'explorer','steam','steamwebhelper','obs64','FanControl','MSIAfterburner','RTSS','lghub','lghub_agent',
         'NVIDIA App','NVIDIA Overlay','nvcontainer','nvcplui','ProtonVPN','ApplicationFrameHost','TextInputHost','GamingMode'
-if ($CloseDiscord) { $Keep = $Keep | Where-Object { $_ -ne 'Discord' } }
 # Apps that hide in the background instead of quitting. Safe to stop once they have no window.
-$Background = 'chrome','msedge','firefox','brave','Discord','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
+$Background = 'chrome','msedge','firefox','brave','Discord','Spotify','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
 # Only when no game is running, because a running game can depend on them.
 $Launchers = 'EpicGamesLauncher','EpicWebHelper','EADesktop','EALauncher','Battle.net','GalaxyClient','CurseForge','UbisoftConnect','upc'
 $GamePath = '\\steamapps\\common\\|\\Epic Games\\(?!Launcher)|\\Riot Games\\|\\EA Games\\|\\XboxGames\\|\\Rockstar Games\\|\\\.minecraft\\|\\Minecraft'
@@ -58,7 +56,7 @@ foreach ($n in $stop) {
     if ($DryRun) { if ($windows.Name -notcontains $n) { $log.Add("Would stop in the background: $n") }; continue }
     if ($left | Where-Object { $_.MainWindowHandle -ne 0 }) { if ($Launchers -notcontains $n) { continue } }
     $left | Stop-Process -Force
-    if ($windows.Name -notcontains $n) { $log.Add("Stopped in the background: $n") }
+    if (-not $log.Contains("Closed: $n")) { $log.Add("Closed: $n") }
 }
 
 # 3. Claude hides in the tray when closed, so it is stopped directly, but never in the middle of an agent's work.
