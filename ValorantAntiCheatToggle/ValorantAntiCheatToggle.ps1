@@ -1,6 +1,6 @@
 # ValorantAntiCheatToggle.ps1 - source for ValorantAntiCheatToggle.exe (compiled with ps2exe, -requireAdmin)
 # Shows whether Riot Vanguard (Valorant's kernel anticheat) is ON or OFF, then asks before switching it.
-# Opening it never changes anything: only a typed "y" does.
+# Opening it never changes anything: only a typed "y", confirmed with a second "y", does.
 #   OFF: vgk + vgc disabled -> nothing Riot loads at boot, Valorant won't launch.
 #   ON:  vgk = system-start, vgc = manual -> restart, then Valorant works.
 #   Turning OFF finishes only after a restart: Windows cannot unload the vgk driver while running.
@@ -33,7 +33,7 @@ if ($bootOn) {
 }
 Write-Host ''
 
-# Only "y" or "yes" switches it. Enter, "n" or anything else leaves it alone.
+# First prompt. Only "y" or "yes" goes on to the second one. Enter, "n" or anything else leaves it alone.
 $answer = "$(Read-Host "  Turn it $want`? Type y for yes, or just press Enter to leave it")".Trim()
 if ($answer -notin 'y', 'yes') {
     Write-Host ''
@@ -52,6 +52,20 @@ if ($want -eq 'OFF') {
         [void](Read-Host '  Press Enter to close')
         exit
     }
+}
+
+# Second prompt: a last check before anything changes
+Write-Host ''
+Write-Host "  You are about to turn Vanguard $want." -ForegroundColor Cyan
+$confirm = "$(Read-Host '  Are you sure? Type y to confirm, or press Enter to cancel')".Trim()
+if ($confirm -notin 'y', 'yes') {
+    Write-Host ''
+    Write-Host '  Cancelled. Nothing was changed.' -ForegroundColor Gray
+    Start-Sleep -Seconds 2
+    exit
+}
+
+if ($want -eq 'OFF') {
     sc.exe config vgk start= disabled | Out-Null
     sc.exe config vgc start= disabled | Out-Null
 } else {
