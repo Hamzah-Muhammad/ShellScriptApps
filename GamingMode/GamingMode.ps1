@@ -14,7 +14,9 @@ $ErrorActionPreference = 'SilentlyContinue'
 
 # Left open even though they have a window.
 $Keep = 'explorer','steam','steamwebhelper','obs64','FanControl','MSIAfterburner','RTSS','lghub','lghub_agent',
-        'NVIDIA App','NVIDIA Overlay','nvcontainer','nvcplui','ProtonVPN','ApplicationFrameHost','TextInputHost','GamingMode'
+        'NVIDIA App','NVIDIA Overlay','nvcontainer','nvcplui','ProtonVPN','ApplicationFrameHost','TextInputHost','GamingMode','voicemeeter','voicemeeter_x64'
+# Audio mixer that game sound can depend on. Started when it is installed but not running.
+$Mixer = "${env:ProgramFiles(x86)}\VB\Voicemeeter\voicemeeter.exe"
 # Apps that hide in the background instead of quitting. Safe to stop once they have no window.
 $Background = 'chrome','msedge','firefox','brave','Discord','Spotify','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
 # Only when no game is running, because a running game can depend on them.
@@ -91,7 +93,16 @@ if ($claude -and -not $KeepClaude -and (-not $Only -or $Only -contains $AgentApp
         $log.Add("Closed: Claude" + $(if ($left) { " and $($left.Count) helpers it left running" }))
     }
 }
-# 4. Settings that cost FPS when something has changed them back.
+# 4. Without its mixer, a game that plays through a virtual audio device is silent.
+if (-not $Only -and (Test-Path $Mixer) -and -not (Get-Process voicemeeter, voicemeeter_x64)) {
+    if ($DryRun) { $log.Add('Would start: Voicemeeter') }
+    else {
+        Start-Process $Mixer -WindowStyle Minimized
+        Start-Sleep -Seconds 2
+        $log.Add($(if (Get-Process voicemeeter, voicemeeter_x64) { 'Started: Voicemeeter' } else { 'CHECK: Voicemeeter did not start. Game sound through it will be silent.' }))
+    }
+}
+# 5. Settings that cost FPS when something has changed them back.
 if (-not $Only) {
     $plans = powercfg.exe /list
     $best = @($plans | Where-Object { $_ -match 'Ultimate Performance' }) + @($plans | Where-Object { $_ -match 'High performance' }) | Select-Object -First 1
