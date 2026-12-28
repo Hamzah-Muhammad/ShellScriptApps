@@ -4,7 +4,7 @@ One trigger before you play. It closes everything you don't need open, then chec
 
 ## Use
 
-Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+Alt+G`). It needs no admin rights. A small window says what it did and closes itself after 6 seconds.
+Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+Alt+G`). It asks for admin rights, because without them it cannot close apps that run as admin. A small window says what it did and closes itself after 6 seconds.
 
 | File | What it is |
 |---|---|
@@ -14,22 +14,23 @@ Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+A
 ## What it does
 
 1. **Asks every open app to close**, the same as clicking its X. An app with unsaved work can still ask you about it; it is then left open and listed.
-2. **Stops known background apps** that have no window left: browsers, Discord and other chat apps, Spotify, OneDrive, Docker Desktop. This ends a voice call. Game launchers are stopped too, but only when no game is running. That cancels a download in progress.
-3. **Closes the Claude desktop app** and the helpers it started, unless an agent is still working (its session log changed in the last 45 seconds, or it is running a command).
-4. **Starts Voicemeeter** if it is installed but not running, because a game that plays through a virtual audio device is silent without it.
+2. **Stops everything else the game does not need**, windows or not: browsers, Discord (this ends a voice call), Spotify, terminals, updaters, renders. Game launchers are stopped too, but only when no game is running. That cancels a download in progress.
+3. **Closes Claude**, with the helpers it started and the desktop app's background service, even when an agent is still working. The chat is saved; `claude --resume` brings it back. Use `-WaitMinutes` or `-KeepClaude` to change that.
+4. **Turns the game audio on:** starts Voicemeeter if it is installed but not running. If the ArtIsWar tune is installed, it also checks that both of its devices are on and that Call of Duty is set to use it.
 5. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
+6. **Tells you what is left:** apps it could not close, and anything still using 5% or more of a processor core. The summary is saved to `%LOCALAPPDATA%\GamingMode\last_run.txt`.
 
 ## What it never touches
 
-Games, anti-cheat, antivirus, drivers, fan, mouse and headset tools, Voicemeeter, Steam and OBS. Edit the `$Keep` list at the top of the script to change this.
+Windows itself, games, anti-cheat, antivirus, drivers, fan, mouse and headset tools, Voicemeeter, VPN, Steam and OBS. Edit `$Keep` (names) and `$KeepPath` (folders) at the top of the script to change this.
 
 ## Options
 
 | Option | Effect |
 |---|---|
 | `-DryRun` | List what would happen, change nothing |
-| `-KeepClaude` | Leave Claude open |
-| `-WaitMinutes 10` | Wait this long for working agents to finish, then close Claude |
+| `-KeepClaude` | Leave Claude open, with its terminal and helpers |
+| `-WaitMinutes 10` | Give working agents up to 10 minutes to finish first, then close everything |
 | `-Quiet` | No summary window |
 | `-Only name1,name2` | Limit closing to these processes (used for testing) |
 
@@ -43,7 +44,7 @@ Closing apps mostly removes stutters caused by other programs using the processo
 
 ## Building the exe
 
-`Invoke-ps2exe -inputFile GamingMode.ps1 -outputFile GamingMode.exe -noConsole` with [ps2exe](https://github.com/MScholtes/PS2EXE). Build in a folder without `&` in its path. ps2exe files are a known antivirus false-positive magnet; use the `.ps1` if yours complains.
+`Invoke-ps2exe -inputFile GamingMode.ps1 -outputFile GamingMode.exe -noConsole -requireAdmin` with [ps2exe](https://github.com/MScholtes/PS2EXE). Build in a folder without `&` in its path. ps2exe files are a known antivirus false-positive magnet; use the `.ps1` if yours complains.
 
 ## Disclaimer
 
