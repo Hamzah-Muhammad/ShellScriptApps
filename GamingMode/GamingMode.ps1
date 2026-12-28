@@ -22,7 +22,7 @@ $KeepPath = '\\Windows Defender|\\Riot Vanguard\\|EasyAntiCheat|BattlEye|\\FACEI
 # Holds no unsaved work, so it is stopped even when it asks "close all tabs?".
 $Force = 'WindowsTerminal'
 # Audio mixer that game sound can depend on. Started when it is installed but not running.
-$Mixer = "${env:ProgramFiles(x86)}\VB\Voicemeeter\voicemeeter_x64.exe"
+$Mixer = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'VB\Voicemeeter\voicemeeter_x64.exe'
 # Apps that hide in the background instead of quitting. Safe to stop once they have no window.
 $Background = 'chrome','msedge','firefox','brave','Discord','Spotify','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
 # Only when no game is running, because a running game can depend on them.
@@ -189,6 +189,13 @@ if (-not $Only) {
 $after = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory
 if (-not $DryRun) { $log.Add(('Memory freed: {0:n1} GB ({1:n1} GB free)' -f [math]::Max(0, ($after - $before) / 1MB), ($after / 1MB))) }
 $text = $log -join "`r`n"
-$file = "$env:LOCALAPPDATA\GamingMode\last_run.txt"
-if (-not $DryRun -and -not $Only) { [void](New-Item (Split-Path $file) -ItemType Directory -Force); Set-Content $file ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`r`n$text") }
+# Only admins can write here. An admin script must not write to a folder other programs can redirect.
+$file = Join-Path ([Environment]::GetFolderPath('Windows')) 'Logs\GamingMode\last_run.txt'
+if (-not $DryRun -and -not $Only) {
+    # Admins and Windows may change it, everyone else (this account without admin rights included) may only read it.
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetSecurityDescriptorSddlForm('O:BAG:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICI;0x1200a9;;;OW)')
+    [void][IO.Directory]::CreateDirectory((Split-Path $file), $acl)
+    Set-Content $file ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')`r`n$text")
+}
 if ($Quiet -or $DryRun) { $text } else { [void](New-Object -ComObject WScript.Shell).Popup($text, 6, 'Gaming Mode is on', 64) }

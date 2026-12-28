@@ -6,6 +6,8 @@ One trigger before you play. It closes everything you don't need open, then chec
 
 Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+Alt+G`). It asks for admin rights, because without them it cannot close apps that run as admin. A small window says what it did and closes itself after 6 seconds.
 
+It runs as admin, so keep the exe in a folder only admins can change, such as `C:\Program Files\GamingMode`. Otherwise another program could swap it for something else that you then approve.
+
 | File | What it is |
 |---|---|
 | `GamingMode.exe` | Double-click and go |
@@ -18,7 +20,7 @@ Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+A
 3. **Closes Claude**, with the helpers it started and the desktop app's background service, even when an agent is still working. The chat is saved; `claude --resume` brings it back. Use `-WaitMinutes` or `-KeepClaude` to change that.
 4. **Turns the game audio on:** starts Voicemeeter if it is installed but not running. If the ArtIsWar tune is installed, it also checks that both of its devices are on and that Call of Duty is set to use it.
 5. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
-6. **Tells you what is left:** apps it could not close, and anything still using 5% or more of a processor core. The summary is saved to `%LOCALAPPDATA%\GamingMode\last_run.txt`.
+6. **Tells you what is left:** apps it could not close, and anything still using 5% or more of a processor core. The summary is saved to `C:\Windows\Logs\GamingMode\last_run.txt`, which only admins can change.
 
 ## What it never touches
 
