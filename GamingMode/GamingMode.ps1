@@ -16,7 +16,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $Keep = 'explorer','steam','steamwebhelper','obs64','FanControl','MSIAfterburner','RTSS','lghub','lghub_agent',
         'NVIDIA App','NVIDIA Overlay','nvcontainer','nvcplui','ProtonVPN','ApplicationFrameHost','TextInputHost','GamingMode','voicemeeter','voicemeeter_x64'
 # Audio mixer that game sound can depend on. Started when it is installed but not running.
-$Mixer = "${env:ProgramFiles(x86)}\VB\Voicemeeter\voicemeeter.exe"
+$Mixer = "${env:ProgramFiles(x86)}\VB\Voicemeeter\voicemeeter_x64.exe"
 # Apps that hide in the background instead of quitting. Safe to stop once they have no window.
 $Background = 'chrome','msedge','firefox','brave','Discord','Spotify','Slack','Teams','ms-teams','Zoom','OneDrive','Docker Desktop','PhoneExperienceHost'
 # Only when no game is running, because a running game can depend on them.
