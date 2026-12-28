@@ -16,11 +16,12 @@ Double-click `GamingMode.exe` (or a shortcut to it with a hotkey such as `Ctrl+A
 1. **Asks every open app to close**, the same as clicking its X. An app with unsaved work can still ask you about it; it is then left open and listed.
 2. **Stops known background apps** that have no window left: browsers, Discord and other chat apps, Spotify, OneDrive, Docker Desktop. This ends a voice call. Game launchers are stopped too, but only when no game is running. That cancels a download in progress.
 3. **Closes the Claude desktop app** and the helpers it started, unless an agent is still working (its session log changed in the last 45 seconds, or it is running a command).
-4. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
+4. **Starts Voicemeeter** if it is installed but not running, because a game that plays through a virtual audio device is silent without it.
+5. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
 
 ## What it never touches
 
-Games, anti-cheat, antivirus, drivers, fan, mouse and headset tools, Steam and OBS. Edit the `$Keep` list at the top of the script to change this.
+Games, anti-cheat, antivirus, drivers, fan, mouse and headset tools, Voicemeeter, Steam and OBS. Edit the `$Keep` list at the top of the script to change this.
 
 ## Options
 
