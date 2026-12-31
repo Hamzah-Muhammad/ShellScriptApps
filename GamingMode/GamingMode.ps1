@@ -28,7 +28,11 @@ $Background = 'chrome','msedge','firefox','brave','Discord','Spotify','Slack','T
 # Only when no game is running, because a running game can depend on them.
 $Launchers = 'EpicGamesLauncher','EpicWebHelper','EADesktop','EALauncher','Battle.net','GalaxyClient','CurseForge','UbisoftConnect','upc',
              'RiotClientServices','RiotClientUx','RiotClientUxRender','RiotClientCrashHandler','Riot Client'
-$GamePath = '\\steamapps\\common\\|\\Epic Games\\(?!Launcher)|\\Riot Games\\(?!Riot Client)|\\EA Games\\|\\XboxGames\\|\\Rockstar Games\\|\\\.minecraft\\|\\Minecraft'
+$GamePath = '\\steamapps\\common\\|\\Epic Games\\(?!Launcher)|\\Riot Games\\(?!Riot Client)|\\EA Games\\|\\XboxGames\\|\\Rockstar Games\\|\\\.minecraft\\|\\Minecraft|\\Call of Duty\\'
+# Anti-cheat can hide a running game's folder, so these games are also known by name.
+$GameName = 'cod'
+# Battle.net's helpers. Like the launchers, left alone while a game is running.
+$LauncherPath = '\\Battle\.net\\'
 
 $log = New-Object System.Collections.Generic.List[string]
 $session = (Get-Process -Id $PID).SessionId
@@ -56,8 +60,8 @@ if ($KeepClaude) {
 do { $n = $tree.Count; foreach ($x in $all) { if ($tree.Contains([int]$x.ParentProcessId)) { [void]$tree.Add([int]$x.ProcessId) } } } while ($tree.Count -gt $n)
 
 $mine = Get-Process | Where-Object { $_.SessionId -eq $session -and $_.Id -ne $PID -and $_.Path }
-$game = $mine | Where-Object { $_.Path -match $GamePath } | Select-Object -First 1
-$skip = { param($p) $p.Path -like "$env:windir\*" -or $p.Path -match $GamePath -or $Keep -contains $p.Name -or $Launchers -contains $p.Name -or
+$game = @($mine | Where-Object { $_.Path -match $GamePath }) + @(Get-Process -Name $GameName | Where-Object { $_.SessionId -eq $session }) | Select-Object -First 1
+$skip = { param($p) $p.Path -like "$env:windir\*" -or $p.Path -match $GamePath -or $GameName -contains $p.Name -or ($game -and $p.Path -match $LauncherPath) -or $Keep -contains $p.Name -or $Launchers -contains $p.Name -or
           $p.Name -eq $AgentApp -or ($KeepClaude -and $tree.Contains($p.Id)) -or ($Only -and $Only -notcontains $p.Name) }
 
 # 1. Ask every open app to close, the same as clicking its X, so it can still ask about unsaved work.
@@ -173,7 +177,7 @@ if (-not $Only) {
 
 # 7. Say what is left: windows this script may not close (only when it was started without admin rights), and anything still busy.
 if (-not $Only) {
-    $admin = Get-Process | Where-Object { $_.SessionId -eq $session -and -not $_.Path -and $_.MainWindowHandle -ne 0 -and $Keep -notcontains $_.Name } | Select-Object -ExpandProperty Name -Unique
+    $admin = Get-Process | Where-Object { $_.SessionId -eq $session -and -not $_.Path -and $_.MainWindowHandle -ne 0 -and $Keep -notcontains $_.Name -and $GameName -notcontains $_.Name } | Select-Object -ExpandProperty Name -Unique
     if ($admin) { $log.Add("STILL OPEN, runs as admin, close it yourself: $($admin -join ', ')") }
     $a = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $a["$($_.IDProcess)"] = $_ }
     Start-Sleep -Seconds 3
