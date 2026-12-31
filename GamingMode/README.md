@@ -16,7 +16,7 @@ It runs as admin, so keep the exe in a folder only admins can change, such as `C
 ## What it does
 
 1. **Asks every open app to close**, the same as clicking its X. An app with unsaved work can still ask you about it; it is then left open and listed.
-2. **Stops everything else the game does not need**, windows or not: browsers, Discord (this ends a voice call), Spotify, terminals, updaters, renders. Game launchers are stopped too, but only when no game is running. That cancels a download in progress.
+2. **Stops everything else the game does not need**, windows or not: browsers, Discord (this ends a voice call), Spotify, terminals, updaters, renders. Game launchers and their helpers are stopped too, but only when no game is running. That cancels a download in progress. Call of Duty is recognised from both Steam and Battle.net.
 3. **Closes Claude**, with the helpers it started and the desktop app's background service, even when an agent is still working. The chat is saved; `claude --resume` brings it back. Use `-WaitMinutes` or `-KeepClaude` to change that.
 4. **Turns the game audio on:** starts Voicemeeter if it is installed but not running. If the ArtIsWar tune is installed, it also checks that both of its devices are on and that Call of Duty is set to use it.
 5. **Checks the settings:** fastest power plan, Windows Game Mode on, background game recording off. It fixes these only if they have changed. It also warns when the Windows game scheduler (MMCSS) is not running or the screen runs below 100 Hz.
